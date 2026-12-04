@@ -265,6 +265,24 @@ h1 {
 .btn-x:disabled { opacity: 0.35; cursor: not-allowed; }
 .btn-x:focus-visible { outline: 2px solid var(--gold); }
 
+.btn-revive {
+  font: inherit;
+  font-size: 16px;
+  color: var(--gold);
+  background: var(--stone);
+  border: 0;
+  padding: 1px 8px;
+  cursor: pointer;
+  box-shadow:
+    inset -2px -2px 0 var(--stone-dark),
+    inset 2px 2px 0 var(--stone-light),
+    0 0 0 2px #000;
+}
+
+.btn-revive:hover:not(:disabled) { filter: brightness(1.25); }
+.btn-revive:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-revive:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
 /* ---------------------------------------------------------------- the graveyard */
 
 .graveyard {
@@ -295,6 +313,51 @@ h1 {
 
 .tomb.latest { box-shadow: inset 4px 0 0 #615874, inset -4px 0 0 #231d2b, 0 5px 0 #1a1420, 0 0 0 3px var(--blood-light); }
 .tomb.old { opacity: 0.55; }
+
+/* ---------------------------------------------------------------- export / import */
+
+.transfer { margin-top: 24px; }
+
+.transfer summary {
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--gothic-font);
+  font-size: 2rem;
+  color: var(--gold);
+}
+
+.transfer summary::-webkit-details-marker { display: none; }
+.transfer summary::before { content: '▸ '; }
+.transfer[open] summary::before { content: '▾ '; }
+.transfer[open] summary { margin-bottom: 10px; }
+.transfer summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+
+.transfer textarea {
+  display: block;
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+  font-family: 'Lucida Console', 'Courier New', monospace;
+  font-size: 14px;
+  color: var(--bone);
+  background: #0b0610;
+  border: 0;
+  padding: 8px 10px;
+  box-shadow: inset 2px 2px 0 #000, 0 0 0 3px var(--stone);
+}
+
+.transfer textarea:focus { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.transfer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.transfer-message { color: var(--mist); font-size: 18px; }
+.transfer-message.error { color: #f0a0a8; }
 
 @media (max-width: 520px) {
   body { font-size: 18px; }

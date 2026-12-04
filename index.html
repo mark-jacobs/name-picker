@@ -53,6 +53,17 @@
         </div>
       </section>
     </div>
+
+    <details class="panel transfer">
+      <summary>Export / Import</summary>
+      <p class="hint">To hand the picker to someone else, press Export and send them the text. They paste it here on their copy and press Import.</p>
+      <textarea id="transfer-text" rows="10" spellcheck="false" aria-label="Exported picker state" placeholder="Paste an export here, then press Import."></textarea>
+      <div class="transfer-actions">
+        <button id="export-button" class="btn btn-small" type="button">Export &amp; copy</button>
+        <button id="import-button" class="btn btn-small" type="button">Import</button>
+        <span id="transfer-message" class="transfer-message" role="status"></span>
+      </div>
+    </details>
   </main>
 
   <script src="js/art.js"></script>

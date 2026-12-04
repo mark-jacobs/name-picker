@@ -12,12 +12,14 @@
   const MUTE_KEY = 'scrum-monster-picker.muted';
   const XMAS_KEY = 'scrum-monster-picker.xmas';
   const MAX_NAME = 24;
+  const EXPORT_APP = 'scrum-monster-picker';
   const $ = id => document.getElementById(id);
   const els = {
     stage: $('stage'), summon: $('summon'), spare: $('spare'), seal: $('seal'), mute: $('mute'), xmas: $('xmas'), status: $('status'),
     addForm: $('add-form'), addName: $('add-name'), addButton: $('add-button'),
     team: $('team-list'), teamEmpty: $('team-empty'), newRound: $('new-round'),
     graveyard: $('graveyard'), graveyardEmpty: $('graveyard-empty'), clearGraveyard: $('clear-graveyard'),
+    transferText: $('transfer-text'), exportButton: $('export-button'), importButton: $('import-button'), transferMessage: $('transfer-message'),
   };
 
   let storageOk = true;
@@ -35,17 +37,29 @@
     return { team: [], pool: [], graveyard: [], round: 1 };
   }
 
+  // Tidies state read from storage or pasted in as an import. Returns null if it isn't picker state at all.
+  function sanitize(raw) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.team)) return null;
+    const team = [];
+    for (const n of raw.team) {
+      const name = typeof n === 'string' ? n.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME) : '';
+      if (name && !team.some(t => t.toLowerCase() === name.toLowerCase())) team.push(name);
+    }
+    const isRound = n => Number.isInteger(n) && n > 0;
+    return {
+      team,
+      // No pool given means nobody has had a turn yet.
+      pool: Array.isArray(raw.pool) ? team.filter(n => raw.pool.includes(n)) : [...team],
+      graveyard: (Array.isArray(raw.graveyard) ? raw.graveyard : [])
+        .filter(g => g && typeof g.name === 'string' && g.name.trim())
+        .map(g => ({ name: g.name.trim(), at: typeof g.at === 'string' ? g.at : '', round: isRound(g.round) ? g.round : 1 })),
+      round: isRound(raw.round) ? raw.round : 1,
+    };
+  }
+
   function load() {
     try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (!raw || !Array.isArray(raw.team)) return emptyState();
-      const team = raw.team.filter(n => typeof n === 'string' && n.trim());
-      return {
-        team,
-        pool: (Array.isArray(raw.pool) ? raw.pool : []).filter(n => team.includes(n)),
-        graveyard: (Array.isArray(raw.graveyard) ? raw.graveyard : []).filter(g => g && typeof g.name === 'string'),
-        round: Number.isInteger(raw.round) && raw.round > 0 ? raw.round : 1,
-      };
+      return sanitize(JSON.parse(localStorage.getItem(STORAGE_KEY))) || emptyState();
     } catch {
       return emptyState();
     }
@@ -213,6 +227,19 @@
     render();
   }
 
+  // For someone who was picked but ended up off and never did their turn: back into this round's pool.
+  function resurrect(name) {
+    if (phase !== 'idle' || state.pool.includes(name)) return;
+    const grave = state.graveyard.findLastIndex(g => g.name === name && g.round === state.round);
+    const note = grave >= 0 ? ', and their tombstone from this round is removed' : '';
+    if (!confirm(`Resurrect ${name}? They go back into this round's pool${note}.`)) return;
+    if (grave >= 0) state.graveyard.splice(grave, 1);
+    state.pool = state.team.filter(n => n === name || state.pool.includes(n)); // keep team order, so the village doesn't reshuffle
+    save();
+    refreshIdle();
+    render();
+  }
+
   function newRound() {
     if (phase !== 'idle' || !state.team.length) return;
     if (!confirm('Return every soul to the village and start a new round?')) return;
@@ -229,6 +256,58 @@
     state.graveyard = [];
     save();
     render();
+  }
+
+  // ---------------------------------------------------------------- export / import
+
+  function showTransferMessage(text, error = false) {
+    els.transferMessage.textContent = text;
+    els.transferMessage.classList.toggle('error', error);
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      els.transferText.select();
+      try {
+        return document.execCommand('copy');
+      } catch {
+        return false;
+      }
+    }
+  }
+
+  async function exportState() {
+    const data = { app: EXPORT_APP, version: 1, exportedAt: new Date().toISOString(), ...state };
+    els.transferText.value = JSON.stringify(data, null, 2);
+    const copied = await copyText(els.transferText.value);
+    showTransferMessage(copied ? 'Copied to the clipboard. Send it to whoever is taking over.' : 'Exported. Select the text above and copy it.');
+  }
+
+  function importState() {
+    if (phase !== 'idle') return;
+    const text = els.transferText.value.trim();
+    if (!text) return showTransferMessage('Paste an export into the box first.', true);
+    let raw;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      return showTransferMessage("That isn't valid JSON. Check the whole export was copied.", true);
+    }
+    const imported = sanitize(raw);
+    if (!imported) return showTransferMessage("That doesn't look like a Scrum Monster export.", true);
+    const people = imported.team.length === 1 ? '1 person' : `${imported.team.length} people`;
+    const summary = `${people}, round ${imported.round}, ${imported.graveyard.length} in the graveyard`;
+    if (!confirm(`Replace this picker's team, round and graveyard with the import (${summary})?`)) return;
+    state = imported;
+    spared.clear();
+    snapshot = null;
+    save();
+    refreshIdle();
+    render();
+    showTransferMessage(`Imported ${summary}.`);
   }
 
   // ---------------------------------------------------------------- rendering
@@ -266,6 +345,7 @@
     els.addButton.disabled = !idle;
     els.newRound.disabled = !idle || !state.team.length || state.pool.length === state.team.length;
     els.clearGraveyard.disabled = !idle || !state.graveyard.length;
+    els.importButton.disabled = !idle;
     renderTeam(idle);
     renderGraveyard();
   }
@@ -289,7 +369,16 @@
       remove.setAttribute('aria-label', `Remove ${name}`);
       remove.disabled = !editable;
       remove.addEventListener('click', () => removePerson(name));
-      li.append(lamp, el('span', 'name', name), el('span', 'tag', waiting ? 'wandering' : 'taken'), remove);
+      li.append(lamp, el('span', 'name', name), el('span', 'tag', waiting ? 'wandering' : 'taken'));
+      if (!waiting) {
+        const revive = el('button', 'btn-revive', 'resurrect');
+        revive.type = 'button';
+        revive.title = `Make ${name} available again this round`;
+        revive.disabled = !editable;
+        revive.addEventListener('click', () => resurrect(name));
+        li.append(revive);
+      }
+      li.append(remove);
       return li;
     }));
     els.teamEmpty.hidden = state.team.length > 0;
@@ -327,6 +416,8 @@
   els.seal.addEventListener('click', seal);
   els.newRound.addEventListener('click', newRound);
   els.clearGraveyard.addEventListener('click', clearGraveyard);
+  els.exportButton.addEventListener('click', exportState);
+  els.importButton.addEventListener('click', importState);
   els.mute.addEventListener('click', () => {
     muted = !muted;
     Sound.setMuted(muted);
