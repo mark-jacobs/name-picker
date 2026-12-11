@@ -265,7 +265,8 @@ h1 {
 .btn-x:disabled { opacity: 0.35; cursor: not-allowed; }
 .btn-x:focus-visible { outline: 2px solid var(--gold); }
 
-.btn-revive {
+.btn-revive,
+.btn-scroll {
   font: inherit;
   font-size: 16px;
   color: var(--gold);
@@ -279,9 +280,12 @@ h1 {
     0 0 0 2px #000;
 }
 
-.btn-revive:hover:not(:disabled) { filter: brightness(1.25); }
-.btn-revive:disabled { opacity: 0.35; cursor: not-allowed; }
-.btn-revive:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.btn-revive:hover:not(:disabled),
+.btn-scroll:hover:not(:disabled) { filter: brightness(1.25); }
+.btn-revive:disabled,
+.btn-scroll:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-revive:focus-visible,
+.btn-scroll:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 
 /* ---------------------------------------------------------------- the graveyard */
 
@@ -310,6 +314,7 @@ h1 {
 .tomb .rip { display: block; font-family: var(--gothic-font); font-size: 19px; color: #d4cadf; }
 .tomb .who { display: block; margin: 2px 0; font-size: 22px; color: var(--bone); overflow-wrap: anywhere; }
 .tomb .when, .tomb .round { display: block; font-size: 15px; color: #b5a9c3; }
+.tomb .btn-scroll { margin-top: 8px; }
 
 .tomb.latest { box-shadow: inset 4px 0 0 #615874, inset -4px 0 0 #231d2b, 0 5px 0 #1a1420, 0 0 0 3px var(--blood-light); }
 .tomb.old { opacity: 0.55; }

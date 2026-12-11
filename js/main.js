@@ -90,7 +90,7 @@
 
   // ---------------------------------------------------------------- christmas
 
-  const isDecember = () => new Date().getMonth() === 11;
+  const isDecember = (date = new Date()) => date.getMonth() === 11;
   const xmasOn = () => isDecember() || xmasForced;
 
   function applyXmas() {
@@ -310,6 +310,30 @@
     showTransferMessage(`Imported ${summary}.`);
   }
 
+  // ---------------------------------------------------------------- proclamation scrolls
+
+  let drawingScroll = false;
+
+  // A December pick gets the festive scroll; so does any pick while the "Enable Xmas" switch is on.
+  async function downloadScroll(grave) {
+    if (drawingScroll) return;
+    drawingScroll = true;
+    try {
+      await Scroll.download({
+        name: grave.name,
+        at: grave.at,
+        round: grave.round,
+        number: grave.n,
+        style: people([grave.name])[0].style,
+        xmas: xmasForced || isDecember(new Date(grave.at)),
+      });
+    } catch {
+      alert('Sorry, the scroll could not be drawn.');
+    } finally {
+      drawingScroll = false;
+    }
+  }
+
   // ---------------------------------------------------------------- rendering
 
   function statusText() {
@@ -393,12 +417,18 @@
     const graves = state.graveyard.map((g, i) => ({ ...g, n: i + 1 })).reverse();
     els.graveyard.replaceChildren(...graves.map((g, i) => {
       const li = el('li', 'tomb' + (i === 0 ? ' latest' : '') + (g.round < state.round ? ' old' : ''));
+      const scroll = el('button', 'btn-scroll', 'scroll');
+      scroll.type = 'button';
+      scroll.title = `Download a proclamation scroll for ${g.name}`;
+      scroll.setAttribute('aria-label', `Download a scroll for ${g.name}, pick #${g.n}`);
+      scroll.addEventListener('click', () => downloadScroll(g));
       li.append(
         el('span', 'num', `#${g.n}`),
         el('span', 'rip', 'R.I.P.'),
         el('span', 'who', g.name),
         el('span', 'when', formatDate(g.at)),
         el('span', 'round', `Round ${g.round}`),
+        scroll,
       );
       return li;
     }));
